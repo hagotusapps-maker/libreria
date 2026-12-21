@@ -72,6 +72,13 @@ details.card summary::-webkit-details-marker{display:none}
 .tag.p{background:#fde9c4;color:#8a5a00}.tag.f{background:#fff1b8;color:#8a6d00}
 .bk{cursor:pointer}.bk:hover{background:#f6ecd5}
 .chips.s .chip{font-size:13px;padding:6px 4px}
+#mv{z-index:60}
+#mv .box{text-align:center}
+.mvr{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:15px}
+.mvr span{flex:1;padding:8px;border-radius:10px}
+.mvf{background:#fde9c4;color:#6a4400}.mvt{background:#dcefd8;color:#1f5a2b}
+.flybk{position:absolute;width:12px;height:38px;border-radius:2px;z-index:20;pointer-events:none;box-shadow:inset -3px 0 0 rgba(0,0,0,.2),0 3px 6px rgba(0,0,0,.35)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a6a35;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:70;display:none;max-width:90%;text-align:center}
 .nobtn{width:100%;margin-top:8px;text-align:left}
 </style>
 </head>
@@ -107,6 +114,16 @@ details.card summary::-webkit-details-marker{display:none}
     <div class="ok" id="bok"></div>
   </details>
 </div>
+<div class="modal" id="mv" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="lab" style="margin:0">Confirmar cambio</div>
+  <h2 id="mvh" style="margin-top:4px"></h2>
+  <div class="mvr"><span class="mvf" id="mvf"></span><b>→</b><span class="mvt" id="mvt"></span></div>
+  <button type="button" class="btn" id="mvgo">Mover</button>
+  <button type="button" class="btn sec" id="mvno">Cancelar</button>
+ </div>
+</div>
+<div id="toast" role="status"></div>
 <div class="modal" id="md" role="dialog" aria-modal="true">
  <div class="box">
   <h2 id="mh"></h2>
@@ -512,7 +529,7 @@ document.getElementById('fchips').addEventListener('click',function(e){var b=e.t
 tg.onclick=function(){var off=wr.classList.toggle('off');tg.setAttribute('aria-pressed',off?'false':'true');};
 
 /* formulario */
-var md=document.getElementById('md'),fm='add',fk=-1,fid=null;
+var pend=null,md=document.getElementById('md'),fm='add',fk=-1,fid=null;
 var fb=document.getElementById('fb'),fo='';IDS.concat(['X0']).forEach(function(id){fo+='<option value="'+id+'">'+nm(id)+'</option>';});fb.innerHTML=fo;
 function $(i){return document.getElementById(i);}
 function dupCheck(){
@@ -537,6 +554,7 @@ md.addEventListener('click',function(e){if(e.target===md)closeForm();});
 $('fsave').onclick=function(){
  var t=$('ft').value.trim();if(!t){$('ft').focus();return;}
  var o={t:t,a:$('fa').value.trim(),q:Math.max(1,parseInt($('fq').value,10)||1),id:$('fb').value,st:$('fs').value,fav:$('ff').checked?1:0};
+ if(fm==='edit'&&books[fk].id!==o.id){pend={o:o,k:fk,from:books[fk].id};$('mvh').textContent='Mover "'+o.t+'"';$('mvf').innerHTML=nm(pend.from).replace(' · ','<br>');$('mvt').innerHTML=nm(o.id).replace(' · ','<br>');$('mv').classList.add('on');return;}
  if(fm==='add'){
   var ex=books.some(function(b){return key(b.t)===key(t);});
   if(ex&&!confirm('Ya tienes "'+t+'". ¿Añadir igualmente?'))return;
@@ -545,6 +563,32 @@ $('fsave').onclick=function(){
  save();rebuild();closeForm();hits={};
  if(cur){show(cur,false);}
  run();
+};
+function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none';},2600);}
+var COLS=['#C0392B','#2E6DA4','#C79A1A','#2F8F5B','#7B4FA8','#D2691E'];
+function fly(from,to,title,done){
+ var A=document.getElementById('s-'+from),B=document.getElementById('s-'+to);
+ var still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!A||!B||still||!wr.animate){done();return;}
+ var h=0;for(var i=0;i<title.length;i++)h=(h*31+title.charCodeAt(i))>>>0;
+ var w=wr.getBoundingClientRect(),a=A.getBoundingClientRect(),b=B.getBoundingClientRect();
+ var ax=a.left-w.left+a.width/2-6,ay=a.top-w.top+a.height/2-19,bx=b.left-w.left+b.width/2-6,by=b.top-w.top+b.height/2-19;
+ var el=document.createElement('div');el.className='flybk';el.style.background=COLS[h%COLS.length];el.style.left=ax+'px';el.style.top=ay+'px';wr.appendChild(el);
+ cur=from;paint();
+ var dx=bx-ax,dy=by-ay,an=el.animate([
+  {transform:'translate(0,0) rotate(0) scale(1)'},
+  {transform:'translate(0,-22px) rotate(-8deg) scale(1.5)',offset:.2},
+  {transform:'translate('+dx*0.7+'px,'+(dy*0.7-30)+'px) rotate(6deg) scale(1.5)',offset:.7},
+  {transform:'translate('+dx+'px,'+dy+'px) rotate(0) scale(1)'}],{duration:1400,easing:'ease-in-out',fill:'forwards'});
+ an.onfinish=function(){wr.removeChild(el);done();};
+}
+$('mvno').onclick=function(){$('mv').classList.remove('on');pend=null;};
+$('mvgo').onclick=function(){
+ if(!pend)return;var P=pend;pend=null;books[P.k]=P.o;save();rebuild();$('mv').classList.remove('on');closeForm();hits={};run();
+ $('det').style.display='none';
+ var vis=document.getElementById('s-'+P.from)&&document.getElementById('s-'+P.o.id);
+ if(vis)wr.scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(function(){fly(P.from,P.o.id,P.o.t,function(){toast('Movido a '+nm(P.o.id));show(P.o.id,false);});},vis?350:0);
 };
 $('fdel').onclick=function(){var b=books[fk];if(!b||!confirm('¿Borrar "'+b.t+'"? No se puede deshacer.'))return;books.splice(fk,1);save();rebuild();closeForm();if(cur)show(cur,false);run();};
 
